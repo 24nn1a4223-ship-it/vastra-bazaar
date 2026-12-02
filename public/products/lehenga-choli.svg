@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480">
+  <defs>
+    <linearGradient id="bg8" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5f3ff"/>
+      <stop offset="100%" stop-color="#ede9fe"/>
+    </linearGradient>
+    <linearGradient id="lehenga" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#4c1d95"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="480" fill="url(#bg8)"/>
+  <circle cx="200" cy="240" r="150" fill="#ddd6fe" opacity="0.45"/>
+  <!-- Choli Blouse -->
+  <path d="M165 95 L188 118 L212 118 L235 95 L265 125 L250 172 L150 172 L135 125 Z" fill="#6d28d9"/>
+  <!-- Lehenga Skirt -->
+  <path d="M155 200 L245 200 L315 395 Q200 420 85 395 Z" fill="url(#lehenga)"/>
+  <!-- Gold Embroidery -->
+  <path d="M95 375 Q200 402 305 375" fill="none" stroke="#fbbf24" stroke-width="8"/>
+  <path d="M115 340 Q200 362 285 340" fill="none" stroke="#fde68a" stroke-width="3" stroke-dasharray="6 6"/>
+  <text x="200" y="452" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#4c1d95">DESIGNER LEHENGA CHOLI</text>
+</svg>

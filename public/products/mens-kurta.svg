@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480">
+  <defs>
+    <linearGradient id="bg6" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff7ed"/>
+      <stop offset="100%" stop-color="#ffedd5"/>
+    </linearGradient>
+    <linearGradient id="kurta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="480" fill="url(#bg6)"/>
+  <circle cx="200" cy="240" r="150" fill="#fed7aa" opacity="0.45"/>
+  <!-- Men's Kurta -->
+  <path d="M168 95 L200 112 L232 95 L288 128 L272 260 L248 258 L248 185 L252 380 L148 380 L152 185 L152 258 L128 260 L112 128 Z" fill="url(#kurta)"/>
+  <!-- Mandarin Collar & Placket -->
+  <rect x="193" y="108" width="14" height="90" rx="3" fill="#fde68a"/>
+  <circle cx="200" cy="128" r="3" fill="#7c2d12"/>
+  <circle cx="200" cy="150" r="3" fill="#7c2d12"/>
+  <circle cx="200" cy="172" r="3" fill="#7c2d12"/>
+  <!-- Pyjama Bottom -->
+  <rect x="155" y="380" width="38" height="42" fill="#fef3c7"/>
+  <rect x="207" y="380" width="38" height="42" fill="#fef3c7"/>
+  <text x="200" y="452" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#9a3412">MEN'S FESTIVE KURTA</text>
+</svg>

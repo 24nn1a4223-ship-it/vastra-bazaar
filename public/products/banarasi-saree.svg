@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="100%" stop-color="#fef3c7"/>
+    </linearGradient>
+    <linearGradient id="saree" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="480" fill="url(#bg3)"/>
+  <circle cx="200" cy="240" r="150" fill="#fde68a" opacity="0.45"/>
+  <!-- Blouse -->
+  <path d="M165 90 L185 112 L215 112 L235 90 L265 120 L250 165 L150 165 L135 120 Z" fill="#b45309"/>
+  <!-- Saree Skirt Pleats -->
+  <path d="M150 185 L250 185 L285 400 L115 400 Z" fill="url(#saree)"/>
+  <line x1="185" y1="190" x2="175" y2="400" stroke="#7f1d1d" stroke-width="2"/>
+  <line x1="200" y1="190" x2="200" y2="400" stroke="#7f1d1d" stroke-width="2"/>
+  <line x1="215" y1="190" x2="225" y2="400" stroke="#7f1d1d" stroke-width="2"/>
+  <!-- Saree Pallu Drape -->
+  <path d="M145 185 L235 90 L268 112 L175 230 Z" fill="#ef4444" stroke="#fcd34d" stroke-width="4"/>
+  <!-- Zari Gold Border -->
+  <rect x="115" y="378" width="170" height="22" fill="#f59e0b"/>
+  <rect x="115" y="384" width="170" height="10" fill="#fde68a"/>
+  <text x="200" y="452" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#991b1b">BANARASI SILK SAREE</text>
+</svg>

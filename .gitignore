@@ -1,0 +1,18 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js build output
+/.next/
+/out/
+
+# Local environment secrets (Admin password, keys)
+.env
+.env*.local
+
+# Uploaded runtime photos & logs
+/data/uploads/
+npm-debug.log*
+*.tsbuildinfo
+next-env.d.ts

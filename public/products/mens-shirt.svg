@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480">
+  <defs>
+    <linearGradient id="bg5" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0f9ff"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="480" fill="url(#bg5)"/>
+  <circle cx="200" cy="240" r="150" fill="#bfdbfe" opacity="0.5"/>
+  <!-- Men's Casual Shirt -->
+  <path d="M160 95 L200 115 L240 95 L295 130 L280 260 L252 258 L250 180 L250 375 L150 375 L150 180 L148 258 L120 260 L105 130 Z" fill="url(#shirt)"/>
+  <!-- Collar -->
+  <polygon points="160,95 200,128 180,135" fill="#93c5fd"/>
+  <polygon points="240,95 200,128 220,135" fill="#93c5fd"/>
+  <!-- Pocket & Buttons -->
+  <rect x="212" y="165" width="26" height="30" rx="2" fill="#1e40af" stroke="#60a5fa" stroke-width="1.5"/>
+  <line x1="200" y1="128" x2="200" y2="375" stroke="#60a5fa" stroke-width="2"/>
+  <circle cx="200" cy="155" r="3" fill="#ffffff"/>
+  <circle cx="200" cy="195" r="3" fill="#ffffff"/>
+  <circle cx="200" cy="235" r="3" fill="#ffffff"/>
+  <circle cx="200" cy="275" r="3" fill="#ffffff"/>
+  <circle cx="200" cy="315" r="3" fill="#ffffff"/>
+  <text x="200" y="452" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1e3a8a">MEN'S DENIM SHIRT</text>
+</svg>
