@@ -2,8 +2,16 @@ import fs from "fs/promises";
 import path from "path";
 import { Product, ShopDatabase } from "@/types/shop";
 
-const DB_DIR = path.join(process.cwd(), "data");
+const IS_VERCEL = process.env.VERCEL === "1";
+const BUNDLED_DB_PATH = path.join(process.cwd(), "data", "db.json");
+const DB_DIR = IS_VERCEL
+  ? path.join("/tmp", "vastra-data")
+  : path.join(process.cwd(), "data");
 const DB_PATH = path.join(DB_DIR, "db.json");
+
+export const UPLOAD_DIR = IS_VERCEL
+  ? path.join("/tmp", "vastra-uploads")
+  : path.join(process.cwd(), "data", "uploads");
 
 const INITIAL_PRODUCTS: Product[] = [
   {
@@ -165,6 +173,15 @@ async function ensureDbExists(): Promise<void> {
     await fs.access(DB_PATH);
   } catch {
     await fs.mkdir(DB_DIR, { recursive: true });
+    if (IS_VERCEL) {
+      try {
+        const bundled = await fs.readFile(BUNDLED_DB_PATH, "utf-8");
+        await fs.writeFile(DB_PATH, bundled, "utf-8");
+        return;
+      } catch {
+        // Fall through to INITIAL_PRODUCTS seed if bundled db.json is absent
+      }
+    }
     const seed: ShopDatabase = {
       products: INITIAL_PRODUCTS,
       orders: [],

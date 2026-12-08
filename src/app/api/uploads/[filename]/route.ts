@@ -2,7 +2,7 @@ import fs from "fs/promises";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 
-const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
+import { UPLOAD_DIR } from "@/lib/db";
 
 const MIME_MAP: Record<string, string> = {
   ".jpg": "image/jpeg",

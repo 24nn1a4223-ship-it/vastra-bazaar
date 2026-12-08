@@ -2,8 +2,8 @@ import fs from "fs/promises";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
+import { UPLOAD_DIR } from "@/lib/db";
 
-const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
 const MAX_BYTES = 5 * 1024 * 1024;
 
 const ALLOWED_EXT: Record<string, string> = {
