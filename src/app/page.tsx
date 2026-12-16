@@ -240,7 +240,7 @@ export default function HomePage() {
             </div>
             <div>
               <h1 className="text-lg font-extrabold tracking-tight text-brand-600">
-                VastraBazaar
+                RRR Fashions
               </h1>
               <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
                 Fashion &amp; Dresses Only
@@ -576,7 +576,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-4 px-4">
           <span className="inline-flex items-center gap-1 font-semibold text-gray-700">
             <ShieldCheck className="h-4 w-4 text-brand-600" />
-            VastraBazaar Apparel Store
+            RRR Fashions Apparel Store
           </span>
           <span>•</span>
           <span>Cash on Delivery &amp; Online Payments</span>

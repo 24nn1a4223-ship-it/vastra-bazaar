@@ -1,4 +1,4 @@
-# VastraBazaar — Meesho-Style Apparel & Dress Shopping Website
+# RRR Fashions — Apparel & Dress Shopping Website
 
 Apparel & clothing e-commerce web application built with **Next.js + Tailwind CSS + JSON File Database** (`data/db.json`).
 **Note:** Strictly Clothing & Dresses only — Footwear is not available.

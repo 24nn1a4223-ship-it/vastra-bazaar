@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VastraBazaar — Meesho-Style Fashion & Apparel Store",
+  title: "RRR Fashions — Fashion & Apparel Store",
   description:
     "Shop affordable Ethnic Wear, Kurtis, Sarees, Western Dresses, Men's & Kids Wear with Cash on Delivery, Online Payment, Dress Size Charts, and Easy Order Cancellation.",
 };
