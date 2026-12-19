@@ -9,6 +9,18 @@ const DB_DIR = IS_VERCEL
   : path.join(process.cwd(), "data");
 const DB_PATH = path.join(DB_DIR, "db.json");
 
+export interface SupabaseConfig {
+  url: string;
+  serviceRoleKey: string;
+}
+
+interface ShopStateRow {
+  version: number;
+  data: ShopDatabase;
+}
+
+const databaseVersions = new WeakMap<ShopDatabase, number>();
+
 export const UPLOAD_DIR = IS_VERCEL
   ? path.join("/tmp", "vastra-uploads")
   : path.join(process.cwd(), "data", "uploads");
@@ -190,13 +202,138 @@ async function ensureDbExists(): Promise<void> {
   }
 }
 
+export function getSupabaseConfig(): SupabaseConfig | null {
+  const url = process.env.SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url && !serviceRoleKey) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Supabase database credentials are required in production.");
+    }
+    return null;
+  }
+
+  if (!url || !serviceRoleKey) {
+    throw new Error(
+      "Both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured."
+    );
+  }
+
+  return { url: url.replace(/\/$/, ""), serviceRoleKey };
+}
+
+function supabaseHeaders(config: SupabaseConfig): HeadersInit {
+  return {
+    apikey: config.serviceRoleKey,
+    Authorization: `Bearer ${config.serviceRoleKey}`,
+    "Content-Type": "application/json",
+  };
+}
+
+async function getInitialDatabase(): Promise<ShopDatabase> {
+  try {
+    const raw = await fs.readFile(BUNDLED_DB_PATH, "utf-8");
+    const bundled = JSON.parse(raw) as ShopDatabase;
+    if (!Array.isArray(bundled.products)) {
+      throw new Error("Bundled product catalog is invalid.");
+    }
+    return { products: bundled.products, orders: [] };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return { products: INITIAL_PRODUCTS, orders: [] };
+  }
+}
+
+async function readSupabaseDb(config: SupabaseConfig): Promise<ShopDatabase> {
+  const endpoint = `${config.url}/rest/v1/shop_state`;
+  const response = await fetch(`${endpoint}?id=eq.1&select=version,data`, {
+    headers: supabaseHeaders(config),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Supabase database read failed (${response.status}).`);
+  }
+
+  const rows = (await response.json()) as ShopStateRow[];
+  if (rows.length > 0) {
+    databaseVersions.set(rows[0].data, rows[0].version);
+    return rows[0].data;
+  }
+
+  const initialDatabase = await getInitialDatabase();
+  const insertResponse = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      ...supabaseHeaders(config),
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({
+      id: 1,
+      version: 1,
+      data: initialDatabase,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+
+  if (insertResponse.status === 409) {
+    return readSupabaseDb(config);
+  }
+  if (!insertResponse.ok) {
+    throw new Error(`Supabase database initialization failed (${insertResponse.status}).`);
+  }
+
+  const insertedRows = (await insertResponse.json()) as ShopStateRow[];
+  if (!insertedRows[0]) {
+    throw new Error("Supabase did not return the initialized shop data.");
+  }
+  databaseVersions.set(insertedRows[0].data, insertedRows[0].version);
+  return insertedRows[0].data;
+}
+
 export async function readDb(): Promise<ShopDatabase> {
+  const supabase = getSupabaseConfig();
+  if (supabase) return readSupabaseDb(supabase);
+
   await ensureDbExists();
   const raw = await fs.readFile(DB_PATH, "utf-8");
   return JSON.parse(raw) as ShopDatabase;
 }
 
 export async function writeDb(data: ShopDatabase): Promise<void> {
+  const supabase = getSupabaseConfig();
+  if (supabase) {
+    const version = databaseVersions.get(data);
+    if (version === undefined) {
+      throw new Error("Shop data must be loaded before it can be saved.");
+    }
+
+    const response = await fetch(
+      `${supabase.url}/rest/v1/shop_state?id=eq.1&version=eq.${version}`,
+      {
+        method: "PATCH",
+        headers: {
+          ...supabaseHeaders(supabase),
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify({
+          version: version + 1,
+          data,
+          updated_at: new Date().toISOString(),
+        }),
+      }
+    );
+    if (!response.ok) {
+      throw new Error(`Supabase database write failed (${response.status}).`);
+    }
+
+    const updatedRows = (await response.json()) as ShopStateRow[];
+    if (!updatedRows[0]) {
+      throw new Error("Shop data changed during this request; please retry.");
+    }
+    databaseVersions.set(data, updatedRows[0].version);
+    return;
+  }
+
   await fs.mkdir(DB_DIR, { recursive: true });
   await fs.writeFile(DB_PATH, JSON.stringify(data, null, 2), "utf-8");
 }

@@ -8,6 +8,7 @@ import {
   CreditCard,
   Package,
   RefreshCw,
+  Search,
   Truck,
   X,
   XCircle,
@@ -16,7 +17,7 @@ import { Order, OrderStatus } from "@/types/shop";
 
 interface OrdersViewProps {
   orders: Order[];
-  onOrderCancelled: (updated: Order) => void;
+  onOrderUpdated: (updated: Order) => void;
 }
 
 const STEPS: { key: OrderStatus; label: string }[] = [
@@ -37,12 +38,68 @@ const CANCEL_REASONS = [
 
 export default function OrdersView({
   orders,
-  onOrderCancelled,
+  onOrderUpdated,
 }: OrdersViewProps) {
   const [cancelOrderTarget, setCancelOrderTarget] = useState<Order | null>(null);
   const [selectedReason, setSelectedReason] = useState(CANCEL_REASONS[0]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [orderId, setOrderId] = useState("");
+  const [phone, setPhone] = useState("");
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [refreshingOrderId, setRefreshingOrderId] = useState<string | null>(
+    null
+  );
+  const [lookupError, setLookupError] = useState<string | null>(null);
+
+  const lookUpOrder = async (
+    targetOrderId: string,
+    targetPhone: string
+  ): Promise<Order> => {
+    const res = await fetch("/api/orders/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId: targetOrderId, phone: targetPhone }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Could not find this order.");
+    }
+    return data.order as Order;
+  };
+
+  const handleLookup = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLookupLoading(true);
+    setLookupError(null);
+    try {
+      onOrderUpdated(await lookUpOrder(orderId, phone));
+    } catch (lookupFailure) {
+      setLookupError(
+        lookupFailure instanceof Error
+          ? lookupFailure.message
+          : "Unable to look up this order."
+      );
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const refreshOrder = async (order: Order) => {
+    setRefreshingOrderId(order.id);
+    setLookupError(null);
+    try {
+      onOrderUpdated(await lookUpOrder(order.id, order.address.phone));
+    } catch (lookupFailure) {
+      setLookupError(
+        lookupFailure instanceof Error
+          ? lookupFailure.message
+          : "Unable to refresh this order."
+      );
+    } finally {
+      setRefreshingOrderId(null);
+    }
+  };
 
   const handleConfirmCancel = async () => {
     if (!cancelOrderTarget) return;
@@ -52,13 +109,16 @@ export default function OrdersView({
       const res = await fetch(`/api/orders/${cancelOrderTarget.id}/cancel`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: selectedReason }),
+        body: JSON.stringify({
+          reason: selectedReason,
+          phone: cancelOrderTarget.address.phone,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Could not cancel order.");
       } else {
-        onOrderCancelled(data.order);
+        onOrderUpdated(data.order);
         setCancelOrderTarget(null);
       }
     } catch {
@@ -68,23 +128,70 @@ export default function OrdersView({
     }
   };
 
-  if (orders.length === 0) {
-    return (
-      <div className="mx-auto max-w-3xl rounded-2xl border border-gray-200 bg-white p-10 text-center">
-        <Package className="mx-auto h-14 w-14 text-gray-300" />
-        <h3 className="mt-3 text-lg font-bold text-gray-900">
-          No Orders Placed Yet
-        </h3>
-        <p className="mt-1 text-sm text-gray-500">
-          Once you order a dress with Cash on Delivery or Online Payment, you
-          can track or cancel it here.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div className="mx-auto max-w-4xl space-y-5">
+      <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="mb-3">
+          <h2 className="text-lg font-extrabold text-gray-900">
+            Track Your Order
+          </h2>
+          <p className="mt-1 text-xs text-gray-500">
+            Enter your order ID and the 10-digit mobile number used at checkout.
+          </p>
+        </div>
+        <form
+          onSubmit={handleLookup}
+          className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+        >
+          <input
+            required
+            value={orderId}
+            onChange={(event) => setOrderId(event.target.value)}
+            placeholder="Order ID (e.g. ORD-AB12CD34)"
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
+          />
+          <input
+            required
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            pattern="[0-9]{10}"
+            value={phone}
+            onChange={(event) =>
+              setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
+            }
+            placeholder="10-digit mobile number"
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={lookupLoading}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:bg-gray-300"
+          >
+            <Search className="h-4 w-4" />
+            {lookupLoading ? "Looking up..." : "Track Order"}
+          </button>
+        </form>
+        {lookupError && (
+          <p className="mt-3 text-xs font-semibold text-red-600">
+            {lookupError}
+          </p>
+        )}
+      </section>
+
+      {orders.length === 0 ? (
+        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center">
+          <Package className="mx-auto h-12 w-12 text-gray-300" />
+          <h3 className="mt-3 text-base font-bold text-gray-900">
+            No order is being tracked
+          </h3>
+          <p className="mt-1 text-sm text-gray-500">
+            Place an order or enter your order details above to see its latest
+            status.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-5">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-extrabold text-gray-900">
           My Orders ({orders.length})
@@ -122,7 +229,20 @@ export default function OrdersView({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={refreshingOrderId === order.id}
+                  onClick={() => void refreshOrder(order)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${
+                      refreshingOrderId === order.id ? "animate-spin" : ""
+                    }`}
+                  />
+                  Refresh status
+                </button>
                 {order.paymentMethod === "COD" ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-800">
                     <Banknote className="h-3.5 w-3.5" />
@@ -231,6 +351,11 @@ export default function OrdersView({
                     })}
                   </div>
 
+                  <p className="text-[11px] text-gray-500">
+                    Status last updated:{" "}
+                    {new Date(order.updatedAt).toLocaleString()}
+                  </p>
+
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-xs">
                     <div className="text-gray-600">
                       <span className="font-semibold text-gray-800">
@@ -269,6 +394,8 @@ export default function OrdersView({
           </div>
         );
       })}
+        </div>
+      )}
 
       {/* Cancel Confirmation Modal */}
       {cancelOrderTarget && (

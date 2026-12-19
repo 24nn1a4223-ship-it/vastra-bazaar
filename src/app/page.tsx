@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Banknote,
   CheckCircle2,
+  Heart,
   Package,
   RotateCcw,
   Ruler,
@@ -49,11 +50,12 @@ const SIZE_FILTERS: ("All" | DressSize)[] = [
 ];
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState<"shop" | "orders" | "admin">(
-    "shop"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "shop" | "wishlist" | "orders" | "admin"
+  >("shop");
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [selectedCategory, setSelectedCategory] = useState<"All" | Category>(
@@ -83,14 +85,9 @@ export default function HomePage() {
 
   const fetchAllData = async () => {
     try {
-      const [prodRes, ordRes] = await Promise.all([
-        fetch("/api/products"),
-        fetch("/api/orders"),
-      ]);
+      const prodRes = await fetch("/api/products");
       const prodData = await prodRes.json();
-      const ordData = await ordRes.json();
       setProducts(prodData.products || []);
-      setOrders(ordData.orders || []);
     } finally {
       setLoading(false);
     }
@@ -98,6 +95,23 @@ export default function HomePage() {
 
   useEffect(() => {
     fetchAllData();
+  }, []);
+
+  useEffect(() => {
+    try {
+      const savedWishlist = window.localStorage.getItem("rrr-fashions-wishlist");
+      if (!savedWishlist) return;
+
+      const parsed: unknown = JSON.parse(savedWishlist);
+      if (
+        Array.isArray(parsed) &&
+        parsed.every((id): id is string => typeof id === "string")
+      ) {
+        setWishlistIds([...new Set(parsed)]);
+      }
+    } catch (error) {
+      console.error("Could not load the saved wishlist:", error);
+    }
   }, []);
 
   const filteredProducts = useMemo(() => {
@@ -130,6 +144,34 @@ export default function HomePage() {
 
     return list;
   }, [products, selectedCategory, selectedSizeFilter, searchQuery, sortBy]);
+
+  const wishlistProducts = useMemo(
+    () => products.filter((product) => wishlistIds.includes(product.id)),
+    [products, wishlistIds]
+  );
+  const displayedProducts =
+    activeTab === "wishlist" ? wishlistProducts : filteredProducts;
+
+  const toggleWishlist = (productId: string) => {
+    const nextWishlist = wishlistIds.includes(productId)
+      ? wishlistIds.filter((id) => id !== productId)
+      : [...wishlistIds, productId];
+    setWishlistIds(nextWishlist);
+    try {
+      window.localStorage.setItem(
+        "rrr-fashions-wishlist",
+        JSON.stringify(nextWishlist)
+      );
+      showToast(
+        nextWishlist.includes(productId)
+          ? "Added to your wishlist."
+          : "Removed from your wishlist."
+      );
+    } catch (error) {
+      console.error("Could not save the wishlist:", error);
+      showToast("Could not save your wishlist on this device.");
+    }
+  };
 
   const handleAddToCart = (
     product: Product,
@@ -217,10 +259,16 @@ export default function HomePage() {
     showToast(`Order ${order.id} placed successfully!`);
   };
 
-  const handleOrderCancelled = (updated: Order) => {
-    setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+  const handleOrderUpdated = (updated: Order) => {
+    setOrders((prev) =>
+      prev.some((order) => order.id === updated.id)
+        ? prev.map((order) => (order.id === updated.id ? updated : order))
+        : [updated, ...prev]
+    );
     fetchAllData();
-    showToast(`Order ${updated.id} cancelled & stock restored.`);
+    showToast(
+      `Order ${updated.id}: ${updated.orderStatus.replaceAll("_", " ")}.`
+    );
   };
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -266,7 +314,7 @@ export default function HomePage() {
           </div>
 
           {/* Nav Buttons */}
-          <div className="order-2 flex items-center gap-2 md:order-3">
+          <div className="order-2 flex flex-wrap items-center gap-2 md:order-3">
             <button
               onClick={() => setActiveTab("shop")}
               className={`rounded-lg px-3 py-2 text-xs font-bold transition ${
@@ -276,6 +324,22 @@ export default function HomePage() {
               }`}
             >
               Shop
+            </button>
+            <button
+              onClick={() => setActiveTab("wishlist")}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${
+                activeTab === "wishlist"
+                  ? "bg-brand-50 text-brand-700"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              <Heart className="h-4 w-4" />
+              Wishlist
+              {wishlistProducts.length > 0 && (
+                <span className="rounded-full bg-gray-200 px-1.5 py-0.5 text-[10px] text-gray-800">
+                    {wishlistProducts.length}
+                </span>
+              )}
             </button>
             <button
               onClick={() => setActiveTab("orders")}
@@ -325,8 +389,10 @@ export default function HomePage() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 py-6">
-        {activeTab === "shop" && (
+        {(activeTab === "shop" || activeTab === "wishlist") && (
           <div className="space-y-6">
+            {activeTab === "shop" ? (
+              <>
             {/* Hero Banner */}
             <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-[#9f2089] via-[#b8259f] to-[#ec4899] p-6 text-white shadow-lg sm:p-8">
               <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
@@ -425,6 +491,18 @@ export default function HomePage() {
                 </div>
               </div>
             </section>
+              </>
+            ) : (
+              <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                <h2 className="text-xl font-extrabold text-gray-900">
+                  My Wishlist
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Saved on this device: {wishlistProducts.length}{" "}
+                  {wishlistProducts.length === 1 ? "dress" : "dresses"}.
+                </p>
+              </section>
+            )}
 
             {/* Product Grid */}
             {loading ? (
@@ -436,29 +514,41 @@ export default function HomePage() {
                   />
                 ))}
               </div>
-            ) : filteredProducts.length === 0 ? (
+            ) : displayedProducts.length === 0 ? (
               <div className="rounded-2xl border bg-white p-12 text-center">
                 <p className="text-base font-bold text-gray-800">
-                  No dresses matched your filter
+                  {activeTab === "wishlist"
+                    ? "Your wishlist is empty"
+                    : "No dresses matched your filter"}
                 </p>
                 <p className="mt-1 text-xs text-gray-500">
-                  Note: Footwear is not available in this store. Try clearing
-                  your filters to view all clothing items.
+                  {activeTab === "wishlist"
+                    ? "Tap the heart on a dress to save it here."
+                    : "Note: Footwear is not available in this store. Try clearing your filters to view all clothing items."}
                 </p>
-                <button
-                  onClick={() => {
-                    setSelectedCategory("All");
-                    setSelectedSizeFilter("All");
-                    setSearchQuery("");
-                  }}
-                  className="mt-4 rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white"
-                >
-                  Reset Filters
-                </button>
+                {activeTab === "wishlist" ? (
+                  <button
+                    onClick={() => setActiveTab("shop")}
+                    className="mt-4 rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white"
+                  >
+                    Browse Dresses
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setSelectedCategory("All");
+                      setSelectedSizeFilter("All");
+                      setSearchQuery("");
+                    }}
+                    className="mt-4 rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white"
+                  >
+                    Reset Filters
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {filteredProducts.map((product) => {
+                {displayedProducts.map((product) => {
                   const discount = Math.round(
                     ((product.mrp - product.price) / product.mrp) * 100
                   );
@@ -483,6 +573,29 @@ export default function HomePage() {
                         <span className="absolute left-3 top-3 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
                           {discount}% OFF
                         </span>
+                        <button
+                          type="button"
+                          aria-label={
+                            wishlistIds.includes(product.id)
+                              ? `Remove ${product.title} from wishlist`
+                              : `Add ${product.title} to wishlist`
+                          }
+                          aria-pressed={wishlistIds.includes(product.id)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleWishlist(product.id);
+                          }}
+                          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white text-brand-600 shadow hover:bg-brand-50"
+                        >
+                          <Heart
+                            className="h-4 w-4"
+                            fill={
+                              wishlistIds.includes(product.id)
+                                ? "currentColor"
+                                : "none"
+                            }
+                          />
+                        </button>
                       </div>
 
                       <div className="space-y-2 p-4">
@@ -534,7 +647,7 @@ export default function HomePage() {
         {activeTab === "orders" && (
           <OrdersView
             orders={orders}
-            onOrderCancelled={handleOrderCancelled}
+            onOrderUpdated={handleOrderUpdated}
           />
         )}
 
@@ -588,7 +701,13 @@ export default function HomePage() {
       {/* Modals & Drawers */}
       <ProductModal
         product={activeProduct}
+        isWishlisted={
+          activeProduct ? wishlistIds.includes(activeProduct.id) : false
+        }
         onClose={() => setActiveProduct(null)}
+        onToggleWishlist={() => {
+          if (activeProduct) toggleWishlist(activeProduct.id);
+        }}
         onAddToCart={handleAddToCart}
       />
 

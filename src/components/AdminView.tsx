@@ -64,6 +64,9 @@ export default function AdminView({
   // Admin Auth state
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [adminOrders, setAdminOrders] = useState<Order[]>(orders);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
@@ -114,6 +117,36 @@ export default function AdminView({
       })
       .finally(() => setAuthChecked(true));
   }, []);
+
+  useEffect(() => {
+    if (!authenticated) return;
+
+    let active = true;
+    setOrdersLoading(true);
+    setOrdersError(null);
+    fetch("/api/orders")
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load orders.");
+        }
+        if (active) setAdminOrders(data.orders || []);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setOrdersError(
+            loadError instanceof Error ? loadError.message : "Failed to load orders."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setOrdersLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [authenticated]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -287,6 +320,9 @@ export default function AdminView({
     });
     const data = await res.json();
     if (res.ok) {
+      setAdminOrders((current) =>
+        current.map((order) => (order.id === data.order.id ? data.order : order))
+      );
       onOrderUpdated(data.order);
     }
   };
@@ -373,19 +409,19 @@ export default function AdminView({
         <div className="rounded-2xl border bg-white p-4 shadow-sm">
           <p className="text-xs text-gray-500">Total Orders</p>
           <p className="mt-1 text-2xl font-extrabold text-gray-900">
-            {orders.length}
+            {adminOrders.length}
           </p>
         </div>
         <div className="rounded-2xl border bg-white p-4 shadow-sm">
           <p className="text-xs text-gray-500">Active Orders</p>
           <p className="mt-1 text-2xl font-extrabold text-emerald-600">
-            {orders.filter((o) => o.orderStatus !== "CANCELLED").length}
+            {adminOrders.filter((o) => o.orderStatus !== "CANCELLED").length}
           </p>
         </div>
         <div className="rounded-2xl border bg-white p-4 shadow-sm">
           <p className="text-xs text-gray-500">Cancelled Orders</p>
           <p className="mt-1 text-2xl font-extrabold text-red-600">
-            {orders.filter((o) => o.orderStatus === "CANCELLED").length}
+            {adminOrders.filter((o) => o.orderStatus === "CANCELLED").length}
           </p>
         </div>
       </div>
@@ -612,7 +648,16 @@ export default function AdminView({
           </p>
 
           <div className="mt-4 max-h-[460px] space-y-3 overflow-y-auto pr-1">
-            {orders.length === 0 ? (
+            {ordersError && (
+              <p className="mb-3 rounded-lg bg-red-50 p-3 text-xs font-semibold text-red-700">
+                {ordersError}
+              </p>
+            )}
+            {ordersLoading ? (
+              <p className="py-6 text-center text-sm text-gray-500">
+                Loading orders...
+              </p>
+            ) : adminOrders.length === 0 ? (
               <div className="rounded-xl bg-gray-50 p-6 text-center text-xs text-gray-500">
                 <ShieldCheck className="mx-auto h-8 w-8 text-gray-300" />
                 <p className="mt-2">
@@ -621,7 +666,7 @@ export default function AdminView({
                 </p>
               </div>
             ) : (
-              orders.map((order) => (
+              adminOrders.map((order) => (
                 <div
                   key={order.id}
                   className="rounded-xl border border-gray-200 p-3.5 text-xs"

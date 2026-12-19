@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   CheckCircle2,
+  Heart,
   MapPin,
   RotateCcw,
   Ruler,
@@ -18,13 +19,17 @@ import SizeChartModal from "./SizeChartModal";
 
 interface ProductModalProps {
   product: Product | null;
+  isWishlisted: boolean;
   onClose: () => void;
+  onToggleWishlist: () => void;
   onAddToCart: (product: Product, size: DressSize, openCheckout?: boolean) => void;
 }
 
 export default function ProductModal({
   product,
+  isWishlisted,
   onClose,
+  onToggleWishlist,
   onAddToCart,
 }: ProductModalProps) {
   const [selectedSize, setSelectedSize] = useState<DressSize | null>(null);
@@ -64,8 +69,25 @@ export default function ProductModal({
       <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-3 sm:p-6">
         <div className="relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
           <button
+            type="button"
+            aria-label={
+              isWishlisted
+                ? `Remove ${product.title} from wishlist`
+                : `Add ${product.title} to wishlist`
+            }
+            aria-pressed={isWishlisted}
+            onClick={onToggleWishlist}
+            className="absolute right-14 top-3 z-10 rounded-full bg-white/90 p-2 text-brand-600 shadow hover:bg-gray-100"
+          >
+            <Heart
+              className="h-5 w-5"
+              fill={isWishlisted ? "currentColor" : "none"}
+            />
+          </button>
+          <button
+            type="button"
             onClick={onClose}
-            className="sticky top-3 float-right mr-3 mt-3 z-10 rounded-full bg-white/90 p-2 text-gray-600 shadow hover:bg-gray-100"
+            className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 text-gray-600 shadow hover:bg-gray-100"
             aria-label="Close product modal"
           >
             <X className="h-5 w-5" />

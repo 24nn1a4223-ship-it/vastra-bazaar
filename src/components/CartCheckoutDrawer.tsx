@@ -4,13 +4,10 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Banknote,
-  CheckCircle2,
   CreditCard,
-  Lock,
   Minus,
   Plus,
   ShoppingBag,
-  Smartphone,
   Trash2,
   X,
 } from "lucide-react";
@@ -29,6 +26,54 @@ interface CartCheckoutDrawerProps {
   onRemoveItem: (productId: string, size: string) => void;
   onOrderPlaced: (order: Order) => void;
   initialStep?: "cart" | "checkout";
+}
+
+interface RazorpayCheckoutOptions {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill: { name: string; contact: string };
+  handler: (response: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => void;
+  modal: { ondismiss: () => void };
+}
+
+interface RazorpayCheckoutInstance {
+  open: () => void;
+  on: (
+    event: "payment.failed",
+    handler: (response: { error?: { description?: string } }) => void
+  ) => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (
+      options: RazorpayCheckoutOptions
+    ) => RazorpayCheckoutInstance;
+  }
+}
+
+function loadRazorpayScript(): Promise<void> {
+  if (window.Razorpay) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => {
+      if (window.Razorpay) resolve();
+      else reject(new Error("Razorpay checkout could not be loaded."));
+    };
+    script.onerror = () =>
+      reject(new Error("Unable to load Razorpay checkout."));
+    document.body.appendChild(script);
+  });
 }
 
 export default function CartCheckoutDrawer({
@@ -50,9 +95,6 @@ export default function CartCheckoutDrawer({
     addressLine: "",
   });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
-  const [showOnlineGateway, setShowOnlineGateway] = useState(false);
-  const [upiId, setUpiId] = useState("customer@upi");
-  const [onlineMode, setOnlineMode] = useState<"UPI" | "CARD">("UPI");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,7 +135,11 @@ export default function CartCheckoutDrawer({
     return true;
   };
 
-  const submitOrder = async (paymentId?: string) => {
+  const submitOrder = async (payment?: {
+    orderId: string;
+    paymentId: string;
+    signature: string;
+  }) => {
     setSubmitting(true);
     setError(null);
     try {
@@ -104,7 +150,9 @@ export default function CartCheckoutDrawer({
           items: cart,
           address,
           paymentMethod,
-          paymentId,
+          razorpayOrderId: payment?.orderId,
+          razorpayPaymentId: payment?.paymentId,
+          razorpaySignature: payment?.signature,
         }),
       });
       const data = await res.json();
@@ -113,7 +161,6 @@ export default function CartCheckoutDrawer({
         setSubmitting(false);
         return;
       }
-      setShowOnlineGateway(false);
       setStep("cart");
       onOrderPlaced(data.order);
     } catch {
@@ -126,9 +173,78 @@ export default function CartCheckoutDrawer({
   const handleCheckoutSubmit = () => {
     if (!validateAddress()) return;
     if (paymentMethod === "COD") {
-      submitOrder();
+      void submitOrder();
     } else {
-      setShowOnlineGateway(true);
+      void startOnlinePayment();
+    }
+  };
+
+  const startOnlinePayment = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/payments/razorpay/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: cart }),
+      });
+      const data = (await response.json()) as {
+        keyId?: string;
+        orderId?: string;
+        amount?: number;
+        currency?: string;
+        error?: string;
+      };
+      if (
+        !response.ok ||
+        !data.keyId ||
+        !data.orderId ||
+        !data.amount ||
+        !data.currency
+      ) {
+        throw new Error(data.error || "Unable to start online payment.");
+      }
+
+      await loadRazorpayScript();
+      if (!window.Razorpay) {
+        throw new Error("Razorpay checkout could not be loaded.");
+      }
+
+      const checkout = new window.Razorpay({
+        key: data.keyId,
+        amount: data.amount,
+        currency: data.currency,
+        name: "RRR Fashions",
+        description: "Dress order payment",
+        order_id: data.orderId,
+        prefill: { name: address.fullName, contact: address.phone },
+        handler: (payment) => {
+          void submitOrder({
+            orderId: payment.razorpay_order_id,
+            paymentId: payment.razorpay_payment_id,
+            signature: payment.razorpay_signature,
+          });
+        },
+        modal: {
+          ondismiss: () => setSubmitting(false),
+        },
+      });
+      checkout.on("payment.failed", (payment) => {
+        setError(
+          payment.error?.description ||
+            "Payment did not complete. Please try again."
+        );
+        setSubmitting(false);
+      });
+      checkout.open();
+    } catch (paymentError) {
+      setError(
+        paymentError instanceof Error
+          ? paymentError.message
+          : "Unable to start online payment."
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -386,7 +502,7 @@ export default function CartCheckoutDrawer({
                           Pay Online (UPI / Cards / Netbanking)
                         </p>
                         <p className="text-xs text-gray-500">
-                          PhonePe, GPay, Paytm, Debit/Credit Cards
+                          UPI, cards, and netbanking via Razorpay
                         </p>
                       </div>
                     </div>
@@ -449,106 +565,6 @@ export default function CartCheckoutDrawer({
         )}
       </div>
 
-      {/* Simulated Online Payment Gateway Modal */}
-      {showOnlineGateway && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b pb-3">
-              <div className="flex items-center gap-2">
-                <Lock className="h-4 w-4 text-emerald-600" />
-                <span className="text-sm font-bold text-gray-900">
-                  Secure Online Payment (Demo Gateway)
-                </span>
-              </div>
-              <button
-                onClick={() => setShowOnlineGateway(false)}
-                className="rounded-full p-1 hover:bg-gray-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 rounded-xl bg-brand-50 p-3 text-center">
-              <p className="text-xs text-brand-700">Amount to Pay</p>
-              <p className="text-2xl font-extrabold text-brand-700">
-                ₹{totalAmount}
-              </p>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setOnlineMode("UPI")}
-                className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-bold ${
-                  onlineMode === "UPI"
-                    ? "border-brand-600 bg-brand-50 text-brand-700"
-                    : "border-gray-200 text-gray-600"
-                }`}
-              >
-                <Smartphone className="h-4 w-4" /> UPI (GPay/PhonePe)
-              </button>
-              <button
-                type="button"
-                onClick={() => setOnlineMode("CARD")}
-                className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-bold ${
-                  onlineMode === "CARD"
-                    ? "border-brand-600 bg-brand-50 text-brand-700"
-                    : "border-gray-200 text-gray-600"
-                }`}
-              >
-                <CreditCard className="h-4 w-4" /> Debit / Credit Card
-              </button>
-            </div>
-
-            {onlineMode === "UPI" ? (
-              <div className="mt-4">
-                <label className="text-xs font-semibold text-gray-700">
-                  Enter UPI ID
-                </label>
-                <input
-                  type="text"
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                  placeholder="yourname@okaxis"
-                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
-                />
-              </div>
-            ) : (
-              <div className="mt-4 space-y-2">
-                <input
-                  type="text"
-                  defaultValue="4532 •••• •••• 8891"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    defaultValue="12/29"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                  />
-                  <input
-                    type="password"
-                    defaultValue="123"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() =>
-                submitOrder(`PAY-${Math.floor(10000000 + Math.random() * 90000000)}`)
-              }
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {submitting ? "Verifying Payment..." : `Confirm & Pay ₹${totalAmount}`}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import fs from "fs/promises";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
-import { UPLOAD_DIR } from "@/lib/db";
+import { getSupabaseConfig, UPLOAD_DIR } from "@/lib/db";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -53,10 +53,39 @@ export async function POST(req: NextRequest) {
       .replace(/[^a-zA-Z0-9_-]/g, "-")
       .slice(0, 40);
     const safeName = `${Date.now()}-${rawBase || "dress"}${ext}`;
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const supabase = getSupabaseConfig();
+
+    if (supabase) {
+      const uploadResponse = await fetch(
+        `${supabase.url}/storage/v1/object/product-images/${encodeURIComponent(safeName)}`,
+        {
+          method: "POST",
+          headers: {
+            apikey: supabase.serviceRoleKey,
+            Authorization: `Bearer ${supabase.serviceRoleKey}`,
+            "Content-Type": file.type,
+            "x-upsert": "false",
+          },
+          body: bytes,
+        }
+      );
+      if (!uploadResponse.ok) {
+        throw new Error(
+          `Supabase image upload failed (${uploadResponse.status}).`
+        );
+      }
+
+      return NextResponse.json(
+        {
+          url: `${supabase.url}/storage/v1/object/public/product-images/${encodeURIComponent(safeName)}`,
+        },
+        { status: 201 }
+      );
+    }
 
     await fs.mkdir(UPLOAD_DIR, { recursive: true });
-    const bytes = await file.arrayBuffer();
-    await fs.writeFile(path.join(UPLOAD_DIR, safeName), Buffer.from(bytes));
+    await fs.writeFile(path.join(UPLOAD_DIR, safeName), bytes);
 
     return NextResponse.json(
       { url: `/api/uploads/${safeName}` },

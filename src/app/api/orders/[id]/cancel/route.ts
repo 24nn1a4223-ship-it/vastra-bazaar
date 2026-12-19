@@ -7,17 +7,30 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const body = await req.json().catch(() => ({}));
+    const parsedBody: unknown = await req.json().catch(() => ({}));
+    const body =
+      parsedBody && typeof parsedBody === "object"
+        ? (parsedBody as Record<string, unknown>)
+        : {};
     const reason =
       typeof body.reason === "string" && body.reason.trim()
         ? body.reason.trim()
         : "Customer requested cancellation";
+    const phone =
+      typeof body.phone === "string" ? body.phone.replace(/\D/g, "") : "";
 
     const db = await readDb();
     const order = db.orders.find((o) => o.id === id);
 
-    if (!order) {
-      return NextResponse.json({ error: "Order not found." }, { status: 404 });
+    if (
+      !order ||
+      !phone ||
+      order.address.phone.replace(/\D/g, "") !== phone
+    ) {
+      return NextResponse.json(
+        { error: "Order not found for that mobile number." },
+        { status: 404 }
+      );
     }
 
     if (order.orderStatus === "CANCELLED") {

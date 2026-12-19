@@ -1,8 +1,18 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
+import { isAdminAuthenticated } from "@/lib/adminAuth";
+import { getRazorpayCredentials, verifyRazorpayPayment } from "@/lib/razorpay";
 import { CartItem, DeliveryAddress, Order, PaymentMethod } from "@/types/shop";
 
 export async function GET() {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json(
+      { error: "Admin login required to view all orders." },
+      { status: 401 }
+    );
+  }
+
   const db = await readDb();
   const orders = [...db.orders].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -17,15 +27,19 @@ export async function POST(req: NextRequest) {
       items,
       address,
       paymentMethod,
-      paymentId,
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
     }: {
       items: CartItem[];
       address: DeliveryAddress;
       paymentMethod: PaymentMethod;
-      paymentId?: string;
+      razorpayOrderId?: string;
+      razorpayPaymentId?: string;
+      razorpaySignature?: string;
     } = body;
 
-    if (!items || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json(
         { error: "Your cart is empty." },
         { status: 400 }
@@ -52,21 +66,37 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (paymentMethod === "ONLINE" && !paymentId) {
-      return NextResponse.json(
-        { error: "Online payment verification failed." },
-        { status: 400 }
-      );
-    }
-
     const db = await readDb();
 
     let totalAmount = 0;
     let totalSavings = 0;
     const orderItems: Order["items"] = [];
+    const cartKeys = new Set<string>();
 
     // Validate stock for every dress size before deducting
     for (const cartItem of items) {
+      if (
+        !cartItem ||
+        typeof cartItem.productId !== "string" ||
+        typeof cartItem.size !== "string" ||
+        !Number.isSafeInteger(cartItem.quantity) ||
+        cartItem.quantity < 1
+      ) {
+        return NextResponse.json(
+          { error: "Invalid cart item." },
+          { status: 400 }
+        );
+      }
+
+      const cartKey = `${cartItem.productId}:${cartItem.size}`;
+      if (cartKeys.has(cartKey)) {
+        return NextResponse.json(
+          { error: "Your cart contains duplicate items." },
+          { status: 400 }
+        );
+      }
+      cartKeys.add(cartKey);
+
       const product = db.products.find((p) => p.id === cartItem.productId);
       if (!product) {
         return NextResponse.json(
@@ -76,6 +106,12 @@ export async function POST(req: NextRequest) {
       }
 
       const available = product.sizes[cartItem.size] ?? 0;
+      if (!Object.prototype.hasOwnProperty.call(product.sizes, cartItem.size)) {
+        return NextResponse.json(
+          { error: "The selected dress size is unavailable." },
+          { status: 400 }
+        );
+      }
       if (available < cartItem.quantity) {
         return NextResponse.json(
           {
@@ -98,6 +134,42 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (paymentMethod === "ONLINE") {
+      if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+        return NextResponse.json(
+          { error: "Online payment verification failed." },
+          { status: 400 }
+        );
+      }
+
+      if (db.orders.some((order) => order.paymentId === razorpayPaymentId)) {
+        return NextResponse.json(
+          { error: "This payment has already been used for an order." },
+          { status: 409 }
+        );
+      }
+
+      if (!getRazorpayCredentials()) {
+        return NextResponse.json(
+          { error: "Online payment is not configured yet." },
+          { status: 503 }
+        );
+      }
+
+      const paymentVerified = await verifyRazorpayPayment(
+        razorpayOrderId,
+        razorpayPaymentId,
+        razorpaySignature,
+        Math.round(totalAmount * 100)
+      );
+      if (!paymentVerified) {
+        return NextResponse.json(
+          { error: "Payment could not be verified. Please contact the store before trying again." },
+          { status: 400 }
+        );
+      }
+    }
+
     // Deduct stock size-wise
     for (const item of orderItems) {
       const product = db.products.find((p) => p.id === item.productId)!;
@@ -106,14 +178,14 @@ export async function POST(req: NextRequest) {
 
     const now = new Date().toISOString();
     const order: Order = {
-      id: `ORD-${Math.floor(100000 + Math.random() * 900000)}`,
+      id: `ORD-${randomUUID().slice(0, 8).toUpperCase()}`,
       items: orderItems,
       totalAmount,
       totalSavings,
       address,
       paymentMethod,
       paymentStatus: paymentMethod === "ONLINE" ? "PAID" : "PENDING",
-      paymentId: paymentMethod === "ONLINE" ? paymentId : undefined,
+      paymentId: paymentMethod === "ONLINE" ? razorpayPaymentId : undefined,
       orderStatus: "PLACED",
       createdAt: now,
       updatedAt: now,
@@ -125,8 +197,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ order }, { status: 201 });
   } catch {
     return NextResponse.json(
-      { error: "Unable to place order. Please try again." },
-      { status: 500 }
+      { error: "Unable to place order or verify payment. Please try again." },
+      { status: 502 }
     );
   }
 }
