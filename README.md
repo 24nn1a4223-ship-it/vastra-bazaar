@@ -10,7 +10,7 @@ Apparel & clothing e-commerce web application built with **Next.js + Tailwind CS
 - **Cart & Checkout**: Pincode delivery checker, Cash on Delivery (COD), and verified Razorpay payments (UPI / cards / netbanking).
 - **Order Tracking & Cancellation**: Look up an order using its ID and checkout mobile number, refresh delivery status (`PLACED` → `PACKED` → `SHIPPED` → `OUT_FOR_DELIVERY` → `DELIVERED`), and cancel before shipping.
 - **Admin / Seller Panel (Password Protected)**:
-  - Default PIN/Password: `admin123` (override by setting `ADMIN_PASSWORD=...` in `.env.local`).
+  - Local development uses `admin123` by default. Production requires a custom `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET`.
   - Upload real dress photos from phone gallery or PC (`/api/upload`).
   - Add new dresses, edit prices/details, restock sizes, delete dresses, and update order shipping status.
 
@@ -32,6 +32,9 @@ The Supabase project `vastra-bazaar-prod` is in the Mumbai region. The product c
 
 - `SUPABASE_URL`: `https://rurdcayarerhabcfibye.supabase.co`
 - `SUPABASE_SERVICE_ROLE_KEY`: retrieve the service-role secret in Supabase Dashboard → Project Settings → API Keys. Keep it server-only; never prefix it with `NEXT_PUBLIC_` or commit it.
+- `ADMIN_PASSWORD`: set a strong password of at least 12 characters.
+- `ADMIN_SESSION_SECRET`: set a random secret of at least 32 characters.
+- `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`: use the corresponding test or live credentials from the Razorpay Dashboard.
 
 Production order/product data uses the private `shop_state` table, while admin-uploaded product images use the `product-images` storage bucket.
 
